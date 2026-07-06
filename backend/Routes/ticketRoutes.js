@@ -1,85 +1,55 @@
-import React, { useState, useEffect } from "react";
-import axios from "axios";
-//import "./TicketList.css";
+const express = require('express');
+const router = express.Router();
+const Ticket = require('../models/Tickets');
 
-function TicketList() {
-    const [tickets, setTickets] = useState([]);
+// Get all tickets
+router.get('/', async (req, res) => {
+  try {
+    const tickets = await Ticket.find();
+    res.json(tickets);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+});
 
-    useEffect(() => {
-        fetchTickets();
-    }, []);
+// Create a new ticket
+router.post('/', async (req, res) => {
+  const ticket = new Ticket(req.body);
+  try {
+    const newTicket = await ticket.save();
+    res.status(201).json(newTicket);
+  } catch (error) {
+    res.status(400).json({ message: error.message });
+  }
+});
 
-    const fetchTickets = async () => {
-        const res = await axios.get("http://localhost:5000/api/tickets");
-        setTickets(res.data);
-    };
+// Update ticket by id
+router.put('/:id', async (req, res) => {
+  try {
+    const ticket = await Ticket.findByIdAndUpdate(req.params.id, req.body, {
+      new: true,
+      runValidators: true,
+    });
+    if (!ticket) {
+      return res.status(404).json({ message: 'Ticket not found' });
+    }
+    res.json(ticket);
+  } catch (error) {
+    res.status(400).json({ message: error.message });
+  }
+});
 
-    const updateStatus = async (id, newStatus) => {
-        await axios.put(`http://localhost:5000/api/tickets/${id}`, {
-            status: newStatus
-        });
+// Delete ticket by id
+router.delete('/:id', async (req, res) => {
+  try {
+    const ticket = await Ticket.findByIdAndDelete(req.params.id);
+    if (!ticket) {
+      return res.status(404).json({ message: 'Ticket not found' });
+    }
+    res.json({ message: 'Ticket deleted' });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+});
 
-        setTickets(prev =>
-            prev.map(t =>
-                t._id === id ? { ...t, status: newStatus } : t
-            )
-        );
-    };
-
-    const deleteTicket = async (id) => {
-        await axios.delete(`http://localhost:5000/api/tickets/${id}`);
-
-        setTickets(prev => prev.filter(t => t._id !== id));
-    };
-
-    return (
-        <div>
-            <h2>Tickets</h2>
-            <div/>
-            
-
-            {tickets.map(ticket => (
-                <div key={ticket._id} className="ticket-card">
-
-                    <div className="ticket-title">
-                        {ticket.title}
-                    </div>
-
-                    <div className="ticket-desc">
-                        {ticket.description}
-                    </div>
-
-                    <p>
-                        Status:{" "}
-                        <span className={`status ${
-                            ticket.status === "open"
-                                ? "status-open"
-                                : ticket.status === "In progress"
-                                ? "status-in-progress"
-                                : "status-resolved"
-                        }`}>
-                            {ticket.status}
-                        </span>
-                    </p>
-
-                    <div className="btn-group">
-                        <button onClick={() => updateStatus(ticket._id, "In progress")}>
-                            In Progress
-                        </button>
-
-                        <button onClick={() => updateStatus(ticket._id, "Resolved")}>
-                            Resolved
-                        </button>
-
-                        <button onClick={() => deleteTicket(ticket._id)}>
-                            Delete
-                        </button>
-                    </div>
-
-                </div>
-            ))}
-        </div>
-    );
-}
-
-export default TicketList;
+module.exports = router;
